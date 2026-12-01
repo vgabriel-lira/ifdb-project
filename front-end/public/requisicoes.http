@@ -1,0 +1,7 @@
+@supabaseUrl = https://sjckxbsutbzvhzdexybw.supabase.co/rest/v1
+@supabaseKey = sb_publishable_05koTLJuDtdT8VmqgKCoMg_j8cv_57t
+
+### GET Todos os Filmes
+GET {{supabaseUrl}}/filmes?select=*
+apikey: {{supabaseKey}}
+Authorization: Bearer {{supabaseKey}}
