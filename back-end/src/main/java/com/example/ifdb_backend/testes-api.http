@@ -1,0 +1,35 @@
+### 1. GET - Listar todos os filmes 
+GET http://localhost:8080/filmes
+
+### 2. GET - Buscar 
+GET http://localhost:8080/filmes/1
+
+### 3. DELETE - Excluir 
+DELETE http://localhost:8080/filmes/3
+
+### 4. POST - Cadastrar Titanic
+POST http://localhost:8080/filmes
+Content-Type: application/json
+
+{
+  "titulo": "Titanic",
+  "genero": "Romance",
+  "ano": 1997,
+  "sinopse": "Um artista pobre e uma jovem rica se conhecem e se apaixonam na viagem inaugural do navio Titanic.",
+  "imagemUrl": "https://upload.wikimedia.org/wikipedia/en/1/18/Titanic_%281997_film%29_poster.png"
+}
+
+### 5. POST - Cadastrar Matrix 
+POST http://localhost:8080/filmes
+Content-Type: application/json
+
+{
+  "titulo": "Matrix",
+  "genero": "Ficção Científica",
+  "ano": 1999,
+  "sinopse": "Um hacker descobre a verdadeira natureza da realidade.",
+  "imagemUrl": "https://upload.wikimedia.org/wikipedia/en/c/c1/The_Matrix_Poster.jpg"
+}
+
+### 6. DELETE - Remover um filme pelo ID
+DELETE http://localhost:8080/filmes/5
