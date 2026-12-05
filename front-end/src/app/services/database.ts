@@ -8,6 +8,7 @@ import { Cliente, Filme } from '../models/filme';
 export class Database {
   private readonly http = inject(HttpClient);
   private readonly storageKey = 'ifdb_usuario';
+  private readonly apiUrl = 'http://localhost:8080/filmes';
 
   public filmes = signal<Filme[]>([]);
   public filmeSelecionado = signal<Filme | null>(null);
@@ -90,10 +91,10 @@ export class Database {
 
   carregarFilmes(): void {
     this.http
-      .get<Filme[]>(`${environment.supabaseRestUrl}/filmes?select=*`, { headers: this.headers })
+      .get<Filme[]>(this.apiUrl)
       .subscribe({
         next: (dados) => this.filmes.set(dados),
-        error: (err) => console.error('Erro GET filmes:', err)
+        error: (err) => console.error('Erro GET filmes (Spring Boot):', err)
       });
   }
 
