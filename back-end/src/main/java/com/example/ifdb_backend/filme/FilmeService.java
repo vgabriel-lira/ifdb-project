@@ -20,4 +20,17 @@ public class FilmeService {
     public Optional<Filme> buscarPorId(Long id) {
         return this.filmeRepository.findById(id);
     }
+
+    public Filme salvar(Filme novoFilme) {
+        novoFilme.setId(null);
+        return this.filmeRepository.save(novoFilme);
+    }
+
+    public Filme remover(Long id) {
+        Filme paraRemover = this.filmeRepository.findById(id).orElse(null);
+        if (paraRemover != null) {
+            this.filmeRepository.deleteById(id);
+        }
+        return paraRemover;
+    }
 }
