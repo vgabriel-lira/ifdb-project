@@ -116,30 +116,22 @@ export class Database {
       });
   }
 
-  addFilmeSupabase(novoFilme: Omit<Filme, 'id'>): Observable<Filme[]> {
+  addFilmeSupabase(novoFilme: Omit<Filme, 'id'>): Observable<Filme> {
     this.isSaving.set(true);
 
     return this.http
-      .post<Filme[]>(`${environment.supabaseRestUrl}/filmes`, novoFilme, { headers: this.headers })
+      .post<Filme>(this.apiUrl, novoFilme)
       .pipe(
-        tap((resposta) => {
-          if (resposta?.[0]) {
-            this.filmes.update((lista) => [...lista, resposta[0]]);
-          } else {
-            this.carregarFilmes();
-          }
-        }),
-        tap({ error: (err) => console.error('Erro POST filme:', err) }),
+        tap({ error: (err) => console.error('Erro POST filme (Spring Boot):', err) }),
         finalize(() => this.isSaving.set(false))
       );
   }
 
   deleteFilmeSupabase(id: number): Observable<unknown> {
     return this.http
-      .delete(`${environment.supabaseRestUrl}/filmes?id=eq.${id}`, { headers: this.headers })
+      .delete(`${this.apiUrl}/${id}`)
       .pipe(
-        tap(() => this.filmes.update((lista) => lista.filter((filme) => filme.id !== id))),
-        tap({ error: (err) => console.error('Erro DELETE filme:', err) })
+        tap({ error: (err) => console.error('Erro DELETE filme (Spring Boot):', err) })
       );
   }
 }
