@@ -1,13 +1,17 @@
 import { Service, computed, inject, signal } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable, finalize, map, tap } from 'rxjs';
-import { environment } from '../../environments/environment.development';
+import { HttpClient } from '@angular/common/http';
+import { Observable, finalize, of, throwError } from 'rxjs';
 import { Cliente, Filme } from '../models/filme';
+
+interface ClienteLocal extends Cliente {
+  senha: string;
+}
 
 @Service()
 export class Database {
   private readonly http = inject(HttpClient);
   private readonly storageKey = 'ifdb_usuario';
+  private readonly clientesStorageKey = 'ifdb_clientes_cadastrados';
   private readonly apiUrl = 'http://localhost:8080/filmes';
 
   public filmes = signal<Filme[]>([]);
@@ -17,18 +21,34 @@ export class Database {
   public usuarioLogado = signal<Cliente | null>(null);
   public isLoggedIn = computed(() => this.usuarioLogado() !== null);
 
-  private get headers(): HttpHeaders {
-    return new HttpHeaders({
-      apikey: environment.supabaseKey,
-      Authorization: `Bearer ${environment.supabaseKey}`,
-      'Content-Type': 'application/json',
-      Prefer: 'return=representation'
-    });
-  }
-
   constructor() {
+    this.inicializarClientePadrao();
     this.restaurarSessao();
     this.carregarFilmes();
+  }
+
+  private inicializarClientePadrao(): void {
+    const lista = this.obterClientesLocais();
+    if (lista.length === 0) {
+      const padrao: ClienteLocal[] = [
+        {
+          id: 1,
+          nome: 'Paulo Barbosa de Lima',
+          email: 'paulo.lima.6@academico.ifpb.edu.br',
+          senha: '123456'
+        }
+      ];
+      localStorage.setItem(this.clientesStorageKey, JSON.stringify(padrao));
+    }
+  }
+
+  private obterClientesLocais(): ClienteLocal[] {
+    try {
+      const dados = localStorage.getItem(this.clientesStorageKey);
+      return dados ? (JSON.parse(dados) as ClienteLocal[]) : [];
+    } catch {
+      return [];
+    }
   }
 
   private restaurarSessao(): void {
@@ -45,41 +65,56 @@ export class Database {
   cadastrarCliente(cliente: { nome: string; email: string; pass: string }): Observable<unknown> {
     this.isSaving.set(true);
 
-    return this.http
-      .post(
-        `${environment.supabaseRestUrl}/clientes`,
-        {
-          nome: cliente.nome.trim(),
-          email: cliente.email.trim().toLowerCase(),
-          senha: cliente.pass
-        },
-        { headers: this.headers }
-      )
-      .pipe(
-        tap({ error: (err) => console.error('Erro POST cliente:', err) }),
+    const emailNormalizado = cliente.email.trim().toLowerCase();
+    const lista = this.obterClientesLocais();
+
+    const jaExiste = lista.some((c) => c.email.toLowerCase() === emailNormalizado);
+    if (jaExiste) {
+      return throwError(() => new Error('E-mail já cadastrado.')).pipe(
         finalize(() => this.isSaving.set(false))
       );
+    }
+
+    const novoCliente: ClienteLocal = {
+      id: Date.now(),
+      nome: cliente.nome.trim(),
+      email: emailNormalizado,
+      senha: cliente.pass
+    };
+
+    lista.push(novoCliente);
+    localStorage.setItem(this.clientesStorageKey, JSON.stringify(lista));
+
+    const { senha, ...clienteSemSenha } = novoCliente;
+    this.usuarioLogado.set(clienteSemSenha);
+    localStorage.setItem(this.storageKey, JSON.stringify(clienteSemSenha));
+
+    return of([clienteSemSenha]).pipe(
+      finalize(() => this.isSaving.set(false))
+    );
   }
 
   fazerLogin(credenciais: { email: string; pass: string }): Observable<Cliente | null> {
     this.isSaving.set(true);
 
-    const email = credenciais.email.trim().toLowerCase();
-    const url =
-      `${environment.supabaseRestUrl}/clientes` +
-      `?email=ilike.${encodeURIComponent(email)}` +
-      `&senha=eq.${encodeURIComponent(credenciais.pass)}` +
-      `&select=id,nome,email`;
+    const emailNormalizado = credenciais.email.trim().toLowerCase();
+    const lista = this.obterClientesLocais();
 
-    return this.http.get<Cliente[]>(url, { headers: this.headers }).pipe(
-      map((resultado) => resultado?.[0] ?? null),
-      tap((cliente) => {
-        if (cliente) {
-          this.usuarioLogado.set(cliente);
-          localStorage.setItem(this.storageKey, JSON.stringify(cliente));
-        }
-      }),
-      tap({ error: (err) => console.error('Erro GET login:', err) }),
+    const encontrado = lista.find(
+      (c) => c.email.toLowerCase() === emailNormalizado && c.senha === credenciais.pass
+    );
+
+    if (encontrado) {
+      const { senha, ...clienteSemSenha } = encontrado;
+      this.usuarioLogado.set(clienteSemSenha);
+      localStorage.setItem(this.storageKey, JSON.stringify(clienteSemSenha));
+
+      return of(clienteSemSenha).pipe(
+        finalize(() => this.isSaving.set(false))
+      );
+    }
+
+    return of(null).pipe(
       finalize(() => this.isSaving.set(false))
     );
   }
@@ -110,7 +145,7 @@ export class Database {
           this.carregandoFilme.set(false);
         },
         error: (err) => {
-          console.error('Erro GET filme (Spring Boot):', err);
+          console.error('Erro GET filme por ID (Spring Boot):', err);
           this.carregandoFilme.set(false);
         }
       });
@@ -122,16 +157,11 @@ export class Database {
     return this.http
       .post<Filme>(this.apiUrl, novoFilme)
       .pipe(
-        tap({ error: (err) => console.error('Erro POST filme (Spring Boot):', err) }),
         finalize(() => this.isSaving.set(false))
       );
   }
 
   deleteFilmeSupabase(id: number): Observable<unknown> {
-    return this.http
-      .delete(`${this.apiUrl}/${id}`)
-      .pipe(
-        tap({ error: (err) => console.error('Erro DELETE filme (Spring Boot):', err) })
-      );
+    return this.http.delete(`${this.apiUrl}/${id}`);
   }
 }
