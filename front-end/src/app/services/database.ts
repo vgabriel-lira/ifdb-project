@@ -103,14 +103,14 @@ export class Database {
     this.filmeSelecionado.set(null);
 
     this.http
-      .get<Filme[]>(`${environment.supabaseRestUrl}/filmes?id=eq.${id}&select=*`, { headers: this.headers })
+      .get<Filme>(`${this.apiUrl}/${id}`)
       .subscribe({
-        next: (dados) => {
-          this.filmeSelecionado.set(dados?.[0] ?? null);
+        next: (filme) => {
+          this.filmeSelecionado.set(filme);
           this.carregandoFilme.set(false);
         },
         error: (err) => {
-          console.error('Erro GET filme:', err);
+          console.error('Erro GET filme (Spring Boot):', err);
           this.carregandoFilme.set(false);
         }
       });
