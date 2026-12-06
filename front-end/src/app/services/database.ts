@@ -1,6 +1,6 @@
 import { Service, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, finalize, of, throwError } from 'rxjs';
+import { Observable, finalize, of, tap, throwError } from 'rxjs';
 import { Cliente, Filme } from '../models/filme';
 
 interface ClienteLocal extends Cliente {
@@ -157,11 +157,16 @@ export class Database {
     return this.http
       .post<Filme>(this.apiUrl, novoFilme)
       .pipe(
+        tap((filme) => this.filmes.update((lista) => [...lista, filme])),
         finalize(() => this.isSaving.set(false))
       );
   }
 
   deleteFilmeSupabase(id: number): Observable<unknown> {
-    return this.http.delete(`${this.apiUrl}/${id}`);
+    return this.http
+      .delete(`${this.apiUrl}/${id}`)
+      .pipe(
+        tap(() => this.filmes.update((lista) => lista.filter((filme) => filme.id !== id)))
+      );
   }
 }
